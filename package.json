@@ -1,0 +1,16 @@
+{
+  "name": "prometheus",
+  "version": "2.1.0",
+  "description": "PROMETHEUS — unified OSINT and intelligence command center for Debian and Ubuntu",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

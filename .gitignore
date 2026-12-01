@@ -1,0 +1,36 @@
+# Secrets and local config
+.env
+.env.local
+.env.*.local
+prometheus.config.json
+*.pem
+*.key
+*.pfx
+*.p12
+id_rsa
+id_ed25519
+credentials.json
+token.json
+
+# Downloaded third-party tools and runtime data
+tools/
+logs/
+node_modules/
+dist/
+build/
+out/
+coverage/
+*.tsbuildinfo
+.cache/
+tmp/
+temp/
+workspace/
+uploads/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp

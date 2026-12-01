@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PROMETHEUS — Unified Global Intelligence & OSINT Console</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+</head>
+<body class="cyber-theme">
+  <header class="hud-header">
+    <div class="hud-brand">
+      <div class="logo-icon">⚡</div>
+      <div class="brand-text">
+        <span class="title">PROMETHEUS</span>
+        <span class="subtitle">UNIFIED OSINT & REA COMMAND CENTER</span>
+      </div>
+    </div>
+
+    <div class="hud-status-bar" id="statusBar"></div>
+
+    <div class="hud-actions">
+      <div class="layout-toggle">
+        <button id="btnTabMode" class="btn-layout active" title="Single-tab view">🖥️ Tab</button>
+        <button id="btnQuadMode" class="btn-layout" title="2x2 grid view">🔳 Quad-View</button>
+      </div>
+      <button id="btnStartAll" class="btn-action primary">▶ Start all</button>
+      <button id="btnStopAll" class="btn-action danger">⏹ Stop all</button>
+    </div>
+  </header>
+
+  <div class="hud-main">
+    <aside class="hud-sidebar">
+      <div class="nav-section-title">INTELLIGENCE MODULES</div>
+      <nav class="hud-nav" id="hudNav">
+        <button class="nav-item active" data-id="gods-eye-view" data-port="4173">
+          <span class="nav-icon">🛰️</span>
+          <span class="nav-info">
+            <span class="nav-name">God's Eye View</span>
+            <span class="nav-desc">3D globe & satellites</span>
+          </span>
+          <span class="status-dot dot-offline" id="dot-gods-eye-view"></span>
+        </button>
+
+        <button class="nav-item" data-id="osiris" data-port="3000">
+          <span class="nav-icon">🌐</span>
+          <span class="nav-info">
+            <span class="nav-name">OSIRIS Grid</span>
+            <span class="nav-desc">Threats & events</span>
+          </span>
+          <span class="status-dot dot-offline" id="dot-osiris"></span>
+        </button>
+
+        <button class="nav-item" data-id="spiderfoot" data-port="5001">
+          <span class="nav-icon">🕷️</span>
+          <span class="nav-info">
+            <span class="nav-name">SpiderFoot</span>
+            <span class="nav-desc">OSINT & graphs</span>
+          </span>
+          <span class="status-dot dot-offline" id="dot-spiderfoot"></span>
+        </button>
+
+        <button class="nav-item" data-id="tar1090" data-port="8070">
+          <span class="nav-icon">📡</span>
+          <span class="nav-info">
+            <span class="nav-name">tar1090 Radar</span>
+            <span class="nav-desc">ADS-B air radar</span>
+          </span>
+          <span class="status-dot dot-offline" id="dot-tar1090"></span>
+        </button>
+
+        <button class="nav-item" data-id="cameras" data-custom="web" data-url="/cameras.html" data-external="/cameras.html" data-name="📹 Public cameras (open sources)">
+          <span class="nav-icon">📹</span>
+          <span class="nav-info">
+            <span class="nav-name">Public cameras</span>
+            <span class="nav-desc">Live traffic · open feeds</span>
+          </span>
+          <span class="badge-tech">LIVE</span>
+        </button>
+
+        <div class="nav-separator"></div>
+        <div class="nav-section-title">EXTERNAL WEB SOURCES</div>
+
+        <button class="nav-item" data-id="worldcam" data-custom="web" data-url="http://127.0.0.1:8891/app" data-external="https://worldcam.io/app" data-name="📹 WorldCam — live webcams (worldcam.io)">
+          <span class="nav-icon">📹</span>
+          <span class="nav-info">
+            <span class="nav-name">WorldCam</span>
+            <span class="nav-desc">Live webcams (globe)</span>
+          </span>
+          <span class="badge-tech">WEB</span>
+        </button>
+
+        <div class="nav-separator"></div>
+        <div class="nav-section-title">ENGINEERING & ANALYSIS</div>
+
+        <button class="nav-item" data-id="rea-studio" data-custom="rea">
+          <span class="nav-icon">🔬</span>
+          <span class="nav-info">
+            <span class="nav-name">REA Studio</span>
+            <span class="nav-desc">Reversing & evidence</span>
+          </span>
+          <span class="badge-tech">REA</span>
+        </button>
+
+        <button class="nav-item" data-id="logs-view" data-custom="logs">
+          <span class="nav-icon">📋</span>
+          <span class="nav-info">
+            <span class="nav-name">Logs</span>
+            <span class="nav-desc">Live terminal</span>
+          </span>
+        </button>
+      </nav>
+
+      <div class="system-telemetry">
+        <div class="telemetry-item">
+          <span>SYSTEM:</span> <strong>Debian GNU/Linux</strong>
+        </div>
+        <div class="telemetry-item">
+          <span>OPTIONAL CLI:</span> <strong>REA CLI</strong>
+        </div>
+        <div class="telemetry-item">
+          <span>HUD PORT:</span> <strong>8888</strong>
+        </div>
+      </div>
+    </aside>
+
+    <main class="hud-viewport" id="viewport">
+      <div class="view-container active" id="singleView">
+        <div class="iframe-toolbar" id="iframeToolbar">
+          <span id="currentServiceName" class="service-title">Loading service...</span>
+          <div class="toolbar-controls">
+            <button id="btnOpenExternal" class="btn-tb" title="Open in a new window">↗ New tab</button>
+            <button id="btnReloadFrame" class="btn-tb" title="Reload">🔄</button>
+            <button id="btnToggleService" class="btn-tb btn-toggle-state">Loading...</button>
+          </div>
+        </div>
+        <div class="iframe-wrapper">
+          <iframe id="mainIframe" src="about:blank"></iframe>
+          <div class="offline-overlay hidden" id="offlineOverlay">
+            <div class="offline-card">
+              <div class="offline-icon">⚠️</div>
+              <h3 id="offlineTitle">Service stopped</h3>
+              <p id="offlineDesc">This module is not running right now.</p>
+              <button id="btnStartCurrent" class="btn-action primary">▶ Start service</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="quad-grid hidden" id="quadView">
+        <div class="quad-cell">
+          <div class="quad-header">🛰️ God's Eye View (3D Earth)</div>
+          <iframe data-id="gods-eye-view" src="about:blank"></iframe>
+        </div>
+        <div class="quad-cell">
+          <div class="quad-header">🌐 OSIRIS Grid (Threats & Events)</div>
+          <iframe data-id="osiris" src="about:blank"></iframe>
+        </div>
+        <div class="quad-cell">
+          <div class="quad-header">📡 tar1090 (ADS-B Radar)</div>
+          <iframe data-id="tar1090" src="about:blank"></iframe>
+        </div>
+        <div class="quad-cell">
+          <div class="quad-header">🕷️ SpiderFoot (OSINT Footprinting)</div>
+          <iframe data-id="spiderfoot" src="about:blank"></iframe>
+        </div>
+      </div>
+
+      <div class="view-container hidden" id="webView">
+        <div class="iframe-toolbar">
+          <span id="webServiceName" class="service-title">Web source</span>
+          <div class="toolbar-controls">
+            <button id="btnWebExternal" class="btn-tb" title="Open in a new window">↗ New tab</button>
+            <button id="btnWebReload" class="btn-tb" title="Reload">🔄</button>
+          </div>
+        </div>
+        <div class="iframe-wrapper">
+          <iframe id="webIframe" src="about:blank" allow="fullscreen; autoplay; picture-in-picture" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </div>
+      </div>
+
+      <div class="rea-view hidden" id="reaView">
+        <div class="rea-panel-header">
+          <h2>🔬 REA STUDIO — Reverse Engineer Anything</h2>
+          <span class="rea-desc">Static analysis, PE/ELF/APK decompilation, JS/Electron inspection. Use only on files and systems you are authorized to work on.</span>
+        </div>
+
+        <div class="rea-controls-bar">
+          <input type="text" id="reaPathInput" placeholder="Path to a binary or file (example: /bin/ls)" value="/bin/ls">
+          <select id="reaActionSelect">
+            <option value="analyze">analyze (architecture & summary)</option>
+            <option value="decompile">decompile (decompile code)</option>
+            <option value="inspect-js">inspect-js (Electron / JavaScript)</option>
+            <option value="capabilities">capabilities (engine capabilities)</option>
+          </select>
+          <button id="btnRunRea" class="btn-action primary">⚡ Run analysis</button>
+        </div>
+
+        <div class="rea-output-area">
+          <div class="output-header">
+            <span>ANALYSIS OUTPUT:</span>
+            <button id="btnClearRea" class="btn-tb">Clear</button>
+          </div>
+          <pre id="reaOutput" class="rea-terminal">Choose a file and click "Run analysis" to inspect it with the optional REA CLI...</pre>
+        </div>
+      </div>
+
+      <div class="logs-view hidden" id="logsView">
+        <div class="logs-header">
+          <h3>📋 LIVE SERVICE LOGS</h3>
+          <select id="logServiceSelect">
+            <option value="gods-eye-view">God's Eye View</option>
+            <option value="osiris">OSIRIS</option>
+            <option value="spiderfoot">SpiderFoot</option>
+            <option value="tar1090">tar1090</option>
+          </select>
+        </div>
+        <pre id="logsOutput" class="logs-terminal">Loading logs...</pre>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

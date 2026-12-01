@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cámaras Públicas — PROMETHEUS</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<style>
+  :root{ --bg:#0a0e14; --panel:#0f1620; --line:#1c2a3a; --cyan:#39d0ff; --dim:#7d93a8; --txt:#d7e3ef; }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:"Segoe UI",system-ui,sans-serif}
+  #bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:linear-gradient(180deg,#101826,#0b1119);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  #bar .brand{font-weight:700;letter-spacing:.5px;color:var(--cyan)}
+  #bar .brand small{display:block;font-weight:400;font-size:.62rem;color:var(--dim);letter-spacing:1px}
+  #search{flex:1;min-width:160px;background:#0b1119;border:1px solid var(--line);color:var(--txt);padding:7px 10px;border-radius:6px;font-size:.85rem}
+  #search:focus{outline:none;border-color:var(--cyan)}
+  .seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .seg button{background:#0b1119;color:var(--dim);border:0;padding:7px 12px;cursor:pointer;font-size:.8rem}
+  .seg button.active{background:var(--cyan);color:#021018;font-weight:600}
+  #count{font-size:.78rem;color:var(--dim);white-space:nowrap}
+  #sources{display:flex;gap:6px;flex-wrap:wrap}
+  #sources label{font-size:.72rem;color:var(--dim);display:flex;align-items:center;gap:4px;background:#0b1119;border:1px solid var(--line);padding:4px 8px;border-radius:999px;cursor:pointer}
+  #sources input{accent-color:var(--cyan)}
+  #view{position:absolute;top:0;left:0;right:0;bottom:0}
+  #wrap{position:relative;height:calc(100% - 0px)}
+  #map{position:absolute;inset:0}
+  #wall{position:absolute;inset:0;overflow:auto;padding:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;align-content:start}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+  .card .thumb{aspect-ratio:4/3;background:#060a10 url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="8" fill="none" stroke="%2339d0ff" stroke-width="2" stroke-dasharray="12 8"/></svg>') center no-repeat;position:relative}
+  .card .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .card .meta{padding:7px 9px;font-size:.74rem;line-height:1.25}
+  .card .meta .nm{color:var(--txt);font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card .meta .sr{color:var(--dim);font-size:.66rem;margin-top:2px}
+  .live{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.6);color:#ff5b5b;font-size:.6rem;font-weight:700;padding:2px 6px;border-radius:4px;letter-spacing:1px}
+  .live::before{content:'●';margin-right:4px;animation:bl 1.4s infinite}
+  @keyframes bl{50%{opacity:.25}}
+  .popimg{width:300px;max-width:72vw;border-radius:4px;display:block;background:#060a10}
+  .poptitle{font-size:.8rem;font-weight:600;margin:6px 0 2px;color:#06202b}
+  .popsrc{font-size:.68rem;color:#3a5566}
+  #empty{grid-column:1/-1;color:var(--dim);text-align:center;padding:40px;font-size:.85rem}
+  #err{font-size:.7rem;color:#ffb454}
+  .leaflet-popup-content{margin:10px 12px}
+</style>
+</head>
+<body>
+  <div id="bar">
+    <div class="brand">📹 CÁMARAS PÚBLICAS<small>FUENTES ABIERTAS · SIN SUSCRIPCIÓN</small></div>
+    <input id="search" placeholder="Buscar por carretera, lugar o fuente…">
+    <div id="sources"></div>
+    <div class="seg"><button id="vMap" class="active">🗺️ Map</button><button id="vWall">🔳 Wall</button></div>
+    <div id="count">Loading...</div>
+    <span id="err"></span>
+  </div>
+  <div id="wrap">
+    <div id="map"></div>
+    <div id="wall" style="display:none"></div>
+  </div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+const WALL_LIMIT = 150;      // tarjetas visibles máx. en el muro (el mapa las muestra todas)
+const REFRESH_MS = 12000;    // refresco de imágenes visibles
+let ALL = [], activeSources = new Set(), layout = 'map';
+const $ = (s) => document.querySelector(s);
+const bust = (u) => u + (u.includes('?') ? '&' : '?') + 't=' + Date.now();
+
+// ---- Mapa ----
+const map = L.map('map', { preferCanvas:true, zoomControl:true }).setView([44, -100], 4);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution:'© OpenStreetMap, © CARTO', subdomains:'abcd', maxZoom:19
+}).addTo(map);
+const cluster = L.markerClusterGroup({ chunkedLoading:true, maxClusterRadius:50, disableClusteringAtZoom:13 });
+map.addLayer(cluster);
+const camIcon = L.divIcon({ className:'', html:'<div style="width:11px;height:11px;border-radius:50%;background:#39d0ff;box-shadow:0 0 6px #39d0ff;border:1px solid #021018"></div>', iconSize:[11,11] });
+
+function popupHtml(c){
+  return `<div><img class="popimg" src="${bust(c.img)}" alt="" onerror="this.style.opacity=.3">`
+       + `<div class="poptitle">${esc(c.name)}</div><div class="popsrc">${esc(c.sourceLabel)}${c.roadway?' · '+esc(c.roadway):''}</div></div>`;
+}
+function esc(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));}
+
+function rebuildMap(list){
+  cluster.clearLayers();
+  const markers = list.map(c=>{
+    const m = L.marker([c.lat,c.lng],{icon:camIcon});
+    m.bindPopup(()=>popupHtml(c),{minWidth:300});
+    m.on('popupopen',e=>{ const img=e.popup.getElement().querySelector('img'); if(img) img._cam=c; });
+    return m;
+  });
+  cluster.addLayers(markers);
+}
+
+// ---- Muro ----
+const io = new IntersectionObserver((ents)=>{
+  for(const e of ents){ const img=e.target; if(e.isIntersecting && !img.src){ img.src=bust(img.dataset.u); img.dataset.loaded='1'; } }
+},{rootMargin:'300px'});
+
+function rebuildWall(list){
+  const wall=$('#wall'); wall.innerHTML='';
+  const shown=list.slice(0,WALL_LIMIT);
+  if(!shown.length){ wall.innerHTML='<div id="empty">No cameras for this filter.</div>'; return; }
+  const frag=document.createDocumentFragment();
+  for(const c of shown){
+    const card=document.createElement('div'); card.className='card';
+    card.innerHTML=`<div class="thumb"><span class="live">LIVE</span><img data-u="${esc(c.img)}" alt="" onerror="this.style.opacity=.25"></div>`
+      +`<div class="meta"><div class="nm">${esc(c.name)}</div><div class="sr">${esc(c.sourceLabel)}${c.roadway?' · '+esc(c.roadway):''}</div></div>`;
+    frag.appendChild(card); io.observe(card.querySelector('img'));
+  }
+  wall.appendChild(frag);
+  if(list.length>WALL_LIMIT){
+    const n=document.createElement('div'); n.id='empty';
+    n.textContent=`Showing ${WALL_LIMIT} of ${list.length}. Narrow the search or use the map to see them all.`;
+    wall.appendChild(n);
+  }
+}
+
+// ---- Filtro ----
+function filtered(){
+  const q=$('#search').value.trim().toLowerCase();
+  return ALL.filter(c=> activeSources.has(c.source) &&
+    (!q || c.name.toLowerCase().includes(q) || c.roadway.toLowerCase().includes(q) || c.sourceLabel.toLowerCase().includes(q)));
+}
+function render(){
+  const list=filtered();
+  $('#count').textContent=`${list.length} cameras`;
+  if(layout==='map') rebuildMap(list); else rebuildWall(list);
+}
+
+// ---- Refresco de imágenes visibles ----
+setInterval(()=>{
+  if(layout==='wall'){
+    document.querySelectorAll('#wall img[data-loaded]').forEach(img=>{
+      const r=img.getBoundingClientRect();
+      if(r.bottom>0 && r.top<innerHeight) img.src=bust(img.dataset.u);
+    });
+  } else {
+    document.querySelectorAll('.leaflet-popup img.popimg').forEach(img=>{ if(img._cam) img.src=bust(img._cam.img); });
+  }
+},REFRESH_MS);
+
+// ---- UI ----
+$('#search').addEventListener('input',()=>{ clearTimeout(window._t); window._t=setTimeout(render,250); });
+$('#vMap').addEventListener('click',()=>setLayout('map'));
+$('#vWall').addEventListener('click',()=>setLayout('wall'));
+function setLayout(l){
+  layout=l;
+  $('#vMap').classList.toggle('active',l==='map'); $('#vWall').classList.toggle('active',l==='wall');
+  $('#map').style.display=l==='map'?'block':'none'; $('#wall').style.display=l==='wall'?'grid':'none';
+  if(l==='map') setTimeout(()=>map.invalidateSize(),50);
+  render();
+}
+
+async function load(){
+  try{
+    const res=await fetch('/api/cameras'); const data=await res.json();
+    ALL=data.cameras||[];
+    const box=$('#sources'); box.innerHTML='';
+    for(const s of data.sources){
+      activeSources.add(s.id);
+      const id='s_'+s.id;
+      const l=document.createElement('label');
+      l.innerHTML=`<input type="checkbox" id="${id}" checked> ${esc(s.label)}`;
+      l.querySelector('input').addEventListener('change',e=>{ e.target.checked?activeSources.add(s.id):activeSources.delete(s.id); render(); });
+      box.appendChild(l);
+    }
+    if(data.errors?.length) $('#err').textContent='⚠ '+data.errors.join(' · ');
+    render();
+    if(ALL.length){ const b=L.latLngBounds(ALL.map(c=>[c.lat,c.lng])); map.fitBounds(b,{padding:[30,30]}); }
+  }catch(e){ $('#count').textContent='Error loading cameras'; $('#err').textContent=String(e); }
+}
+load();
+</script>
+</body>
+</html>

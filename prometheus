@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# PROMETHEUS launcher (works when invoked through a symlink)
+TARGET="${BASH_SOURCE[0]}"
+REAL_TARGET="$(readlink -f "$TARGET")"
+DIR="$(cd "$(dirname "$REAL_TARGET")" && pwd)"
+exec node "$DIR/src/server.js" "$@"
